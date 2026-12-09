@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7ed957" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>TasteMe — Bombay Pune Chowpatty Cuisine | Smart QR Ordering</title>
+  <meta name="description" content="TasteMe serves 100% pure vegetarian Bombay Pune chowpatty street food, cream bowls, fresh juices & milkshakes since 1992. Scan table QR, order, track live & call waiter." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/tasteme/tasteme-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Caveat:wght@600;700&family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Supabase JS, Stripe JS v3 & lightweight jsQR for universal camera QR decoding -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+  <script src="https://js.stripe.com/v3/" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+</head>
+<body>
+  <!-- TOP FLOATING APP HEADER -->
+  <header class="top-nav" id="topNav">
+    <div class="nav-pill">
+      <button type="button" class="nav-logo" data-go-slot="home" aria-label="TasteMe Home">
+        <img src="assets/tasteme/tasteme-logo.png" alt="TasteMe" />
+        <span class="nav-slogan"><b>Good Food</b> <span>Good Mood</span></span>
+      </button>
+
+      <!-- Desktop 5-Slot Navigation -->
+      <nav class="nav-links" aria-label="Primary 5 Slots">
+        <button type="button" class="nav-link is-active" data-slot-btn="home">HOME</button>
+        <button type="button" class="nav-link" data-slot-btn="scan">SCAN &amp; MENU</button>
+        <button type="button" class="nav-link" data-slot-btn="track">
+          TRACK ORDER <span class="nav-badge" id="navTrackBadge" hidden>1</span>
+        </button>
+        <button type="button" class="nav-link" data-slot-btn="support">SUPPORT</button>
+        <button type="button" class="nav-link" data-slot-btn="profile">PROFILE</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="table-status-pill" id="headerTablePill" data-go-slot="scan">
+          <span class="pulse-dot"></span>
+          <span id="headerTableText">SCAN TABLE QR</span>
+        </button>
+        <button type="button" class="btn-yellow-pill" id="headerCartBtn">
+          <span>ORDER (<span id="headerCartCount">0</span>)</span>
+          <span class="btn-circle-arrow">→</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- GLOBAL TOAST -->
+  <div class="app-toast" id="appToast" role="status" hidden></div>
+
+  <!-- =========================================================
+       MAIN 5-SLOT APP CONTAINER
+       ========================================================= -->
+  <main class="app-main">
+
+    <!-- =======================================================
+         SLOT 1: HOME (TasteMe.in Brand + Signature Effects)
+         ======================================================= -->
+    <section class="slot-view is-active" id="slot-home" data-slot="home">
+      <!-- 1A. Hero: Rotating Table -->
+      <div class="hero-section">
+        <div class="hero-bg-glow"></div>
+        <div class="hero-inner">
+          <div class="hero-left">
+            <div class="hero-brand-line">
+              <span class="veg-pill-badge">100% PURE VEG</span>
+              <span class="line-rule"></span>
+              <span class="brand-sub">TASTEME.IN · SINCE 1992 · PUNE</span>
+            </div>
+
+            <div class="hero-dish-meta">
+              <span id="heroIndex">01 / 08</span>
+              <span class="meta-dash"></span>
+              <span id="heroCategory">CHOWPATTY SIGNATURE</span>
+            </div>
+
+            <h1 class="hero-dish-title">
+              <span class="title-white" id="heroTitleTop">CLASSIC MUMBAI</span>
+              <span class="title-yellow" id="heroTitleBottom">PAV BHAJI</span>
+            </h1>
+
+            <p class="hero-dish-desc" id="heroDesc">
+              Traditional spicy mashed vegetable curry slow-cooked on the open tawa with butter-toasted pav. Our 1992 legend.
+            </p>
+
+            <div class="hero-price-row">
+              <span class="veg-mark is-veg" title="100% Pure Vegetarian"><span></span></span>
+              <span class="hero-price" id="heroPrice">₹150</span>
+              <button type="button" class="btn-white-pill" id="heroViewDishBtn">VIEW THE DISH →</button>
+              <button type="button" class="btn-yellow-pill" data-go-slot="scan">
+                <span>SCAN QR TO ORDER</span>
+                <span class="btn-circle-arrow">→</span>
+              </button>
+            </div>
+
+            <div class="hero-controls">
+              <button type="button" class="circle-arrow-btn" id="heroPrevBtn" aria-label="Previous dish">←</button>
+              <div class="hero-segments" id="heroSegments" role="tablist"></div>
+              <button type="button" class="circle-arrow-btn" id="heroNextBtn" aria-label="Next dish">→</button>
+            </div>
+
+            <p class="hero-hint">
+              <span class="hint-dot"></span>
+              DRAG THE TABLE · TAP THE DISH TO SEE WHAT'S INSIDE
+            </p>
+          </div>
+
+          <div class="hero-right">
+            <div class="hero-table-stage" id="heroTableStage">
+              <div class="hero-table-wheel" id="heroTableWheel">
+                <div class="table-linen-surface"></div>
+                <svg class="table-watermark" viewBox="0 0 600 600" aria-hidden="true">
+                  <defs>
+                    <path id="watermarkPath" d="M 300,300 m -205,0 a 205,205 0 1,1 410,0 a 205,205 0 1,1 -410,0" />
+                  </defs>
+                  <circle cx="300" cy="300" r="245" fill="none" stroke="rgba(47,116,20,0.16)" stroke-width="1.5" />
+                  <circle cx="300" cy="300" r="165" fill="none" stroke="rgba(47,116,20,0.12)" stroke-width="1.5" />
+                  <text class="watermark-text">
+                    <textPath href="#watermarkPath" startOffset="0%">
+                      TASTEME · GOOD FOOD GOOD MOOD · SINCE 1992 · NIBM ROAD PUNE ·
+                    </textPath>
+                  </text>
+                </svg>
+                <div class="hero-dishes-ring" id="heroDishesRing"></div>
+              </div>
+
+              <div class="hero-active-ring" aria-hidden="true">
+                <svg viewBox="0 0 320 320" width="320" height="320">
+                  <circle cx="160" cy="160" r="134" fill="none" stroke="rgba(255,207,31,0.34)" stroke-width="18" stroke-dasharray="140 16 65 12 190 22" stroke-linecap="round"/>
+                  <circle cx="160" cy="160" r="136" fill="none" stroke="rgba(255,207,31,0.88)" stroke-width="7" stroke-dasharray="95 14 140 10 85 18" stroke-linecap="round"/>
+                  <circle cx="160" cy="160" r="144" fill="none" stroke="rgba(126,217,87,0.65)" stroke-width="3" stroke-dasharray="45 18 110 24 60 15" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="open-status-pill">
+              <span class="status-dot"></span>
+              <span>OPEN DAILY · NIBM ROAD, PUNE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Marquee Ticker -->
+      <div class="brand-ticker" aria-hidden="true">
+        <div class="ticker-track"></div>
+      </div>
+
+      <!-- 1B. Who We Are & Heritage (Copied from TasteMe.in & PDF) -->
+      <section class="tm-story-section">
+        <div class="tm-wrap">
+          <div class="tm-story-head">
+            <div class="eyebrow-line-green"><span></span><p>WHO WE ARE · SINCE 1992</p></div>
+            <h2 class="tm-h2">A taste of Bombay and Pune's chowpatty, <span class="text-forest">made fully vegetarian</span></h2>
+            <p class="tm-lead">
+              TasteMe began on a wheel cart near University Circle, Pashan Road, Pune. It grew by word of mouth into a restaurant, and is now reborn with three menus under one name, launching first on NIBM Road, Pune, and then across the GCC.
+            </p>
+          </div>
+
+          <div class="tm-stats-grid" id="tmStatsGrid"></div>
+
+          <!-- Founder & MD Card -->
+          <div class="tm-founder-card">
+            <div class="tm-founder-photo">
+              <img src="assets/tasteme/arch_founder.webp" alt="Tajuddin Husen Shaikh cooking at the TasteMe cart" loading="lazy" />
+            </div>
+            <div class="tm-founder-copy">
+              <span class="eyebrow-chip">FOUNDER AND MANAGING DIRECTOR</span>
+              <h3>Tajuddin Husen Shaikh</h3>
+              <p class="tm-exp">35+ years of experience in the street food industry.</p>
+              <p class="tm-bio">
+                Mr. Tajuddin started TasteMe with his three brothers on a wheel cart in Pune. Their passion for authentic Bombay-style street food made it a local favourite, and the brand grew purely by word of mouth and taste.
+              </p>
+              <div class="tm-journey-row" id="tmJourneyRow"></div>
+            </div>
+          </div>
+
+          <!-- Four Pillars -->
+          <div class="tm-pillars-grid" id="tmPillarsGrid"></div>
+        </div>
+      </section>
+
+      <!-- 1C. Expanding Photo Strips: 1990s Pune Family Album & Kitchen -->
+      <section class="dining-section">
+        <div class="section-center-head">
+          <div class="eyebrow-centered"><span></span><span>FROM THE FAMILY ALBUM · 1990s</span><span></span></div>
+          <h2 class="section-condensed-green">PUNE NIGHTS &amp; THE TAWA</h2>
+          <p class="section-subcopy">Before the restaurant, there was a cart, a tawa and a crowd that kept coming back.</p>
+        </div>
+        <div class="dining-strips" id="diningStrips"></div>
+      </section>
+
+      <!-- 1D. Set Your Own Table (Interactive Table Builder) -->
+      <section class="table-builder-section" id="table-builder">
+        <div class="builder-grid">
+          <div class="builder-table-col">
+            <div class="wooden-table-frame">
+              <div class="wooden-table-linen">
+                <div class="table-empty-hint" id="tableEmptyHint">
+                  <span>TAP + ON ANY DISH</span>
+                  <small>Build your TasteMe feast on the table</small>
+                </div>
+                <div class="builder-table-slots" id="builderTableSlots"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="builder-menu-col">
+            <h2 class="section-condensed-green">SET YOUR OWN<br />TABLE</h2>
+            <div class="builder-tabs" id="builderTabs" role="tablist">
+              <button type="button" class="tab-pill is-active" data-tab="pavbhaji">PAV BHAJI</button>
+              <button type="button" class="tab-pill" data-tab="chaat">CHAATS</button>
+              <button type="button" class="tab-pill" data-tab="paratha">PARATHAS</button>
+              <button type="button" class="tab-pill" data-tab="cream">CREAM BOWL</button>
+              <button type="button" class="tab-pill" data-tab="shake">SHAKES</button>
+            </div>
+            <div class="builder-dish-list" id="builderDishList"></div>
+          </div>
+
+          <aside class="builder-ticket-col">
+            <div class="table-ticket">
+              <div class="ticket-header">
+                <div>
+                  <span class="ticket-count" id="ticketItemCount">— 0 ITEMS</span>
+                  <h3>YOUR TABLE</h3>
+                </div>
+                <button type="button" class="clear-table-btn" id="clearTableBtn">CLEAR</button>
+              </div>
+              <div class="ticket-body" id="ticketBody">
+                <p class="ticket-empty">No dishes placed yet. Tap + to add plates to your table.</p>
+              </div>
+              <div class="ticket-footer">
+                <div class="ticket-total-row">
+                  <span>TOTAL</span>
+                  <strong id="ticketTotal">₹0</strong>
+                </div>
+                <button type="button" class="btn-yellow-pill full-width" id="placeHomeOrderBtn">
+                  <span>PLACE ORDER &amp; TRACK</span>
+                  <span class="btn-circle-arrow">→</span>
+                </button>
+              </div>
+              <div class="ticket-serrated" aria-hidden="true"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 1E. Cream Bowl & Shakes Reel (Jelly SVG Ribbon + Typing Headline) -->
+      <section class="cocktail-reel-section" id="homeReelSection">
+        <div class="cocktail-sticky">
+          <div class="jelly-ribbon-wrap" id="jellyRibbonWrap" aria-hidden="true">
+            <svg id="jellyRibbonSvg" viewBox="0 0 1440 120" preserveAspectRatio="none">
+              <path id="jellyRibbonPath" d="M -100,60 Q 360,25 720,60 T 1540,60" fill="none" stroke="#184208" stroke-width="58" stroke-linecap="round" />
+              <text class="jelly-ribbon-text">
+                <textPath id="jellyTextPath" href="#jellyRibbonPath" startOffset="0%">
+                  BERRY BLISS BOWL &nbsp;◆&nbsp; MANGO TANGO &nbsp;◆&nbsp; SITAPHAL SILK &nbsp;◆&nbsp; PAV BHAJI &nbsp;◆&nbsp; VADA PAV &nbsp;◆&nbsp; ORANGE PRESSED &nbsp;◆&nbsp; CHOCOLATE SHAKE &nbsp;◆&nbsp; BERRY BLISS BOWL &nbsp;◆&nbsp;
+                </textPath>
+              </text>
+            </svg>
+          </div>
+
+          <div class="cocktail-headline-wrap">
+            <div class="cocktail-typing-line">
+              <span id="cocktailTypingWord">PURELY</span><span class="typing-cursor">|</span>
+            </div>
+            <h2 class="cocktail-big-word">DELICIOUS.</h2>
+          </div>
+
+          <div class="cocktail-track-viewport">
+            <div class="cocktail-track" id="cocktailTrack"></div>
+          </div>
+
+          <div class="cocktail-progress-bar">
+            <span class="progress-label">SCROLL →</span>
+            <div class="progress-track"><div class="progress-fill" id="cocktailProgressFill"></div></div>
+            <span class="progress-counter" id="cocktailCounter">01 / 08</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1F. Offers Slider -->
+      <section class="offers-section">
+        <div class="offers-shell">
+          <button type="button" class="offer-arrow prev" id="offerPrevBtn" aria-label="Previous offer">‹</button>
+          <div class="offers-viewport"><div class="offers-track" id="offersTrack"></div></div>
+          <button type="button" class="offer-arrow next" id="offerNextBtn" aria-label="Next offer">›</button>
+        </div>
+        <div class="offers-dots" id="offersDots"></div>
+      </section>
+
+      <!-- 1G. 3D Menu Book -->
+      <section class="menu-book-section" id="menuBookSection">
+        <div class="menu-book-sticky">
+          <div class="section-center-head compact">
+            <div class="eyebrow-centered"><span></span><span>69 ITEMS · THREE MENUS</span><span></span></div>
+            <h2 class="section-condensed-green">OPEN THE <span class="text-yellow">BOOK</span></h2>
+          </div>
+          <div class="book-stage">
+            <div class="book-decor-bg" aria-hidden="true"></div>
+            <div class="book-3d" id="book3d">
+              <div class="book-left-base"></div>
+              <div class="book-right-base" id="bookRightBase"></div>
+              <div class="book-leaves" id="bookLeaves"></div>
+            </div>
+          </div>
+          <div class="book-nav-bar">
+            <button type="button" class="book-arrow-btn" id="bookPrevBtn" aria-label="Previous spread">←</button>
+            <div class="book-chips" id="bookChips"></div>
+            <button type="button" class="book-arrow-btn" id="bookNextBtn" aria-label="Next spread">→</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1H. Tawa Fire & Chilled Cream Split-Screen Wipe -->
+      <section class="fire-steam-section">
+        <div class="outlined-marquee" aria-hidden="true">
+          <span>HOT TAWA · CHILLED CREAM BOWL · CHOWPATTY SINCE 1992 · </span>
+        </div>
+        <div class="fire-steam-frame" id="fireSteamFrame">
+          <div class="fs-layer fs-steam">
+            <canvas id="fsSteamCanvas" class="fs-canvas"></canvas>
+            <div class="fs-label right">
+              <span class="fs-num">02</span>
+              <strong>CREAM</strong>
+              <small>7 FRUIT BOWLS · CHILLED</small>
+            </div>
+          </div>
+          <div class="fs-layer fs-fire" id="fsFireLayer">
+            <canvas id="fsFireCanvas" class="fs-canvas"></canvas>
+            <div class="fs-label left">
+              <span class="fs-num">01</span>
+              <strong>TAWA</strong>
+              <small>PAV BHAJI &amp; PARATHAS</small>
+            </div>
+          </div>
+          <div class="fs-center-cta">
+            <h3>HOT TAWA.<br /><span class="text-yellow">COOL CREAM.</span></h3>
+            <p>Scan your table QR to order straight from both kitchens.</p>
+            <button type="button" class="btn-yellow-pill" data-go-slot="scan">
+              <span>SCAN TABLE QR</span>
+              <span class="btn-circle-arrow">→</span>
+            </button>
+          </div>
+          <div class="fs-divider" id="fsDivider">
+            <button type="button" class="fs-handle" id="fsHandle" aria-label="Drag to compare Tawa and Cream">
+              <span>←</span><span>→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1I. What Our Customers Say (Reviews) -->
+      <section class="reviews-section" id="reviewsSection">
+        <div class="tm-wrap">
+          <div class="reviews-header">
+            <div>
+              <div class="eyebrow-line-green"><span></span><p>WHAT OUR CUSTOMERS SAY</p></div>
+              <h2 class="tm-h2">Loved in Pune since 1992, <span class="text-forest">built for today</span></h2>
+              <p class="muted-copy" style="margin:0">
+                Real words from University Circle regulars, NIBM Road families, and street-food lovers across Pune &amp; the GCC.
+              </p>
+            </div>
+            <div class="reviews-summary-pill">
+              <span class="reviews-score">4.9 ★</span>
+              <div>
+                <strong>1,240+ Verified Guests</strong>
+                <small>Pure Veg · Chowpatty &amp; Cream Bowl</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="reviews-filters" id="reviewsFilters" role="tablist" aria-label="Filter customer reviews"></div>
+          <div class="reviews-grid" id="reviewsGrid"></div>
+        </div>
+      </section>
+
+      <!-- 1J. Locations Across the GCC & Pune -->
+      <section class="locations-section" id="locationsSection">
+        <div class="tm-wrap">
+          <div class="locations-header">
+            <div>
+              <h2 class="tm-h2">Coming to cities across <span class="text-forest">the GCC</span></h2>
+              <p class="muted-copy" style="margin:0">
+                TasteMe started on a single cart in Pune (relaunching on NIBM Road). These are the GCC cities we plan to open in, starting with Dubai.
+              </p>
+            </div>
+            <div class="location-filters" id="locationFilters" role="tablist" aria-label="Filter locations by country"></div>
+          </div>
+
+          <div class="locations-grid" id="locationsGrid"></div>
+          <div id="locationsLegacyWrap"></div>
+        </div>
+      </section>
+
+      <!-- 1K. Contact & Outlet Footer -->
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <span class="footer-logo">TasteMe</span>
+            <p>Pure veg street food since 1992 · Opening first on NIBM Road, Pune, then the GCC.</p>
+          </div>
+          <div class="footer-meta">
+            <span>Phone: +91 9096742786 / 9096743786 · Email: hello@tasteme.in</span>
+            <span>Website: tasteme.in · Chowpatty Cuisine · Cream Bowl · Juice &amp; Shakes</span>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- =======================================================
+         SLOT 2: QR TABLE SCANNER -> REDIRECTS TO FULL MENU
+         ======================================================= -->
+    <section class="slot-view" id="slot-scan" data-slot="scan" hidden>
+      <div class="slot-container">
+        <!-- Sub-view 2A: QR Table Scanner -->
+        <div class="scanner-panel" id="scannerView">
+          <div class="slot-header-card">
+            <div>
+              <span class="eyebrow-chip">LAYER 1 · TABLE QR STICKER</span>
+              <h2>SCAN YOUR TABLE QR CODE</h2>
+              <p>Point your camera at the TasteMe QR sticker on your table to unlock the digital menu and send orders straight to our kitchen.</p>
+            </div>
+            <div class="active-table-chip" id="scannerActiveBadge">NO TABLE SELECTED</div>
+          </div>
+
+          <div class="scanner-grid">
+            <div class="camera-box">
+              <video id="qrVideo" playsinline muted></video>
+              <canvas id="qrCanvas" hidden></canvas>
+              <div class="camera-reticle" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <div class="camera-overlay-msg" id="cameraStatusMsg">
+                Tap "Start Camera Scanner" or pick a table QR below
+              </div>
+              <div class="camera-controls">
+                <button type="button" class="btn-yellow-pill" id="startCameraBtn">
+                  <span>START CAMERA SCANNER</span>
+                  <span class="btn-circle-arrow">📷</span>
+                </button>
+                <button type="button" class="btn-outline-light-pill" id="stopCameraBtn" hidden>STOP CAMERA</button>
+              </div>
+            </div>
+
+            <div class="qr-quick-panel">
+              <h3>Instant Table QR Simulation</h3>
+              <p>Testing without a physical QR printout? Tap any table sticker below — it simulates scanning <code>tasteme.in/?table=T05</code> and redirects straight to the menu.</p>
+              <div class="table-qr-grid" id="tableQrGrid"></div>
+
+              <div class="manual-table-row">
+                <input type="text" id="manualTableInput" placeholder="Enter table code (e.g. T05)" maxlength="8" />
+                <button type="button" class="btn-forest-pill" id="manualTableBtn">GO TO MENU →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-view 2B: Full Digital Menu (Redirected after Scan) -->
+        <div class="digital-menu-panel" id="digitalMenuView" hidden>
+          <div class="menu-topbar">
+            <div>
+              <span class="table-linked-pill" id="menuTablePill">✓ TABLE T05 LINKED</span>
+              <h2>TASTEME DIGITAL MENU <small>(69 ITEMS)</small></h2>
+            </div>
+            <div class="menu-topbar-actions">
+              <button type="button" class="btn-outline-dark-pill" id="rescanTableBtn">📷 RESCAN TABLE</button>
+            </div>
+          </div>
+
+          <div class="menu-filter-bar">
+            <input type="search" id="menuSearchInput" placeholder="Search Pav Bhaji, Pani Puri, Mango Shake..." />
+          </div>
+
+          <div class="menu-cat-pills" id="menuCatPills"></div>
+
+          <div class="digital-menu-grid" id="digitalMenuGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         SLOT 3: TRACK ORDER (KDS LIVE STATUS + BILL & PAYMENT)
+         ======================================================= -->
+    <section class="slot-view" id="slot-track" data-slot="track" hidden>
+      <div class="slot-container">
+        <div class="slot-header-card">
+          <div>
+            <span class="eyebrow-chip">LAYER 1 &amp; 2 · LIVE KITCHEN SYNC</span>
+            <h2>TRACK YOUR ORDER</h2>
+            <p>Live status pushed from our Kitchen Display System (KDS) directly to your table.</p>
+          </div>
+          <div class="active-table-chip" id="trackOrderCodeChip">NO ACTIVE ORDER</div>
+        </div>
+
+        <div id="trackEmptyState" class="empty-card">
+          <h3>No active order yet</h3>
+          <p>Scan a table QR code in Slot 2 or build your table on the Home page to place an order.</p>
+          <button type="button" class="btn-yellow-pill" data-go-slot="scan">
+            <span>SCAN QR &amp; ORDER NOW</span>
+            <span class="btn-circle-arrow">→</span>
+          </button>
+        </div>
+
+        <div id="trackActiveView" class="track-grid" hidden>
+          <div class="track-timeline-card">
+            <div class="track-meta-row">
+              <div>
+                <small>TABLE</small>
+                <strong id="trackTableLabel">T05</strong>
+              </div>
+              <div>
+                <small>ESTIMATED TIME</small>
+                <strong id="trackEtaLabel">12 mins</strong>
+              </div>
+              <div>
+                <small>PAYMENT</small>
+                <strong id="trackPaymentLabel">Pay at Counter</strong>
+              </div>
+            </div>
+
+            <div class="status-steps" id="orderStatusSteps"></div>
+
+            <div class="kds-demo-bar">
+              <span>Live KDS Simulation (Staff Preview):</span>
+              <button type="button" class="btn-forest-pill small" id="advanceOrderStatusBtn">Advance Next Stage →</button>
+            </div>
+          </div>
+
+          <div class="track-bill-card">
+            <div class="bill-card-head">
+              <h3>BILL &amp; PAYMENT VIEW</h3>
+              <span class="pay-status-pill" id="trackPayStatusPill">UNPAID</span>
+            </div>
+            <div id="trackItemsList" class="track-items-list"></div>
+            <div class="track-totals">
+              <div><span>Subtotal</span><span id="trackSubtotal">₹0</span></div>
+              <div><span>Taxes (5% GST)</span><span id="trackTax">₹0</span></div>
+              <div class="grand"><span>Total Payable</span><strong id="trackGrandTotal">₹0</strong></div>
+            </div>
+
+            <div class="payment-methods">
+              <label class="form-label">CHOOSE PAYMENT METHOD</label>
+              <div class="chips-row" id="paymentMethodChips">
+                <button type="button" class="choice-chip is-active" data-pay="Stripe">💳 Stripe (Card / Apple Pay / UPI)</button>
+                <button type="button" class="choice-chip" data-pay="Cash at Table">💵 Cash at Table</button>
+                <button type="button" class="choice-chip" data-pay="Pay at Counter">🏪 Pay at Counter</button>
+              </div>
+              <button type="button" class="btn-stripe-pill full-width" id="confirmPayBtn" style="margin-top:12px">
+                <span id="confirmPayBtnLabel">PAY WITH STRIPE</span>
+                <span class="stripe-arrow">→</span>
+              </button>
+              <p class="stripe-powered-note">Secured by <strong>Stripe</strong> · Supports Visa, Mastercard, RuPay &amp; Wallets</p>
+              <p class="form-feedback" id="paymentFeedback"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         SLOT 4: HELP & SUPPORT (CALL WAITER + FEEDBACK/COMPLAINT)
+         ======================================================= -->
+    <section class="slot-view" id="slot-support" data-slot="support" hidden>
+      <div class="slot-container">
+        <div class="slot-header-card">
+          <div>
+            <span class="eyebrow-chip">LAYER 1 &amp; 2 · SERVICE &amp; INFO PANEL</span>
+            <h2>HELP &amp; SUPPORT</h2>
+            <p>Ping your table waiter in one tap, check guest Wi-Fi, or send feedback &amp; complaints directly to TasteMe management.</p>
+          </div>
+          <div class="active-table-chip" id="supportTableChip">TABLE: T05</div>
+        </div>
+
+        <div class="support-grid">
+          <!-- Left: One-Tap Call Waiter -->
+          <div class="support-card">
+            <h3>🛎️ CALL WAITER TO TABLE</h3>
+            <p class="muted-copy">Select what you need — an instant alert goes straight to our floor staff dashboard.</p>
+            <div class="waiter-actions-grid" id="waiterButtons">
+              <button type="button" class="waiter-btn" data-reason="Need Drinking Water">💧 Drinking Water</button>
+              <button type="button" class="waiter-btn" data-reason="Extra Pav / Cutlery / Tissue">🍽️ Cutlery &amp; Napkins</button>
+              <button type="button" class="waiter-btn" data-reason="Ready for Bill & Payment">🧾 Bring the Bill</button>
+              <button type="button" class="waiter-btn" data-reason="Table Cleanup Needed">✨ Clean Table</button>
+              <button type="button" class="waiter-btn" data-reason="Need Manager / Assistance">🙋 Speak to Manager</button>
+              <button type="button" class="waiter-btn" data-reason="Spice / Ingredient Inquiry">🌶️ Spice &amp; Prep Query</button>
+            </div>
+            <div class="waiter-log" id="waiterCallLog">
+              <span class="log-empty">No waiter pings sent yet during this visit.</span>
+            </div>
+
+            <div class="wifi-info-box">
+              <div>
+                <small>FREE GUEST WI-FI</small>
+                <strong>TasteMe_NIBM_Guest</strong> · Pass: <code>Chowpatty1992</code>
+              </div>
+              <div>
+                <small>OUTLET HELPLINE</small>
+                <strong>+91 9096742786</strong> · hello@tasteme.in
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Feedback & Complaint Form -->
+          <div class="support-card">
+            <h3>💬 FEEDBACK OR COMPLAINT</h3>
+            <p class="muted-copy">Goes directly to TasteMe Management (stored in Supabase <code>feedback</code> table).</p>
+            <form id="feedbackForm">
+              <div class="form-block">
+                <label class="form-label">HOW WAS YOUR EXPERIENCE?</label>
+                <div class="star-rating" id="starRating">
+                  <button type="button" data-star="1">★</button>
+                  <button type="button" data-star="2">★</button>
+                  <button type="button" data-star="3">★</button>
+                  <button type="button" data-star="4">★</button>
+                  <button type="button" data-star="5" class="is-on">★</button>
+                </div>
+              </div>
+              <div class="form-block">
+                <label class="form-label" for="fbCategory">CATEGORY</label>
+                <select id="fbCategory">
+                  <option value="Food Quality">Food Quality &amp; Taste</option>
+                  <option value="Service">Waiter / Kitchen Service</option>
+                  <option value="Complaint">Issue / Complaint (Urgent)</option>
+                  <option value="Cleanliness">Hygiene &amp; Cleanliness</option>
+                  <option value="Franchise">Franchise Inquiry (GCC / India)</option>
+                </select>
+              </div>
+              <div class="form-block">
+                <label class="form-label" for="fbMessage">YOUR MESSAGE</label>
+                <textarea id="fbMessage" rows="4" placeholder="Tell us what you loved or what we can fix immediately..." required></textarea>
+              </div>
+              <button type="submit" class="btn-yellow-pill full-width">
+                <span>SUBMIT TO TASTEME</span>
+                <span class="btn-circle-arrow">→</span>
+              </button>
+              <p class="form-feedback" id="feedbackStatus"></p>
+            </form>
+            <div class="feedback-history" id="feedbackHistory"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         SLOT 5: PROFILE (CLERK AUTH + SUPABASE DATABASE)
+         ======================================================= -->
+    <section class="slot-view" id="slot-profile" data-slot="profile" hidden>
+      <div class="slot-container">
+        <div class="slot-header-card">
+          <div>
+            <span class="eyebrow-chip">CLERK AUTH + SUPABASE POSTGRESQL</span>
+            <h2>YOUR TASTEME PROFILE</h2>
+            <p>Sign in with Clerk to sync your dietary preferences, saved tables, and past orders in Supabase.</p>
+          </div>
+          <button type="button" class="btn-outline-dark-pill" id="toggleBackendConfigBtn">⚙️ CLERK, SUPABASE &amp; STRIPE KEYS</button>
+        </div>
+
+        <!-- Configurable Clerk, Supabase & Stripe Keys Panel -->
+        <div class="config-card" id="backendConfigCard" hidden>
+          <h3>Connect Live Clerk, Supabase &amp; Stripe Credentials</h3>
+          <p>Paste your keys below to connect live Clerk Auth, Supabase PostgreSQL (<a href="supabase_schema.sql" download style="text-decoration:underline;color:#2f7414;font-weight:700">supabase_schema.sql</a>), and Stripe Checkout (<a href="supabase/functions/create-stripe-checkout/index.ts" download style="text-decoration:underline;color:#2f7414;font-weight:700">Edge Function</a>).</p>
+          <div class="config-grid">
+            <div>
+              <label class="form-label">CLERK PUBLISHABLE KEY</label>
+              <input type="text" id="cfgClerkKey" placeholder="pk_test_..." />
+            </div>
+            <div>
+              <label class="form-label">SUPABASE PROJECT URL</label>
+              <input type="text" id="cfgSupaUrl" placeholder="https://your-project.supabase.co" />
+            </div>
+            <div>
+              <label class="form-label">SUPABASE ANON KEY</label>
+              <input type="text" id="cfgSupaKey" placeholder="eyJhbGciOi..." />
+            </div>
+            <div>
+              <label class="form-label">STRIPE PUBLISHABLE KEY</label>
+              <input type="text" id="cfgStripePk" placeholder="pk_test_..." />
+            </div>
+            <div style="grid-column: span 2">
+              <label class="form-label">STRIPE CHECKOUT ENDPOINT OR PAYMENT LINK URL</label>
+              <input type="text" id="cfgStripeEndpoint" placeholder="https://your-project.supabase.co/functions/v1/create-stripe-checkout" />
+            </div>
+          </div>
+          <div class="config-actions">
+            <button type="button" class="btn-yellow-pill" id="saveBackendConfigBtn"><span>SAVE &amp; CONNECT</span><span class="btn-circle-arrow">✓</span></button>
+            <span id="backendStatusText" class="muted-copy"></span>
+          </div>
+        </div>
+
+        <div class="profile-grid">
+          <!-- Auth / User Card -->
+          <div class="profile-card">
+            <!-- Clerk Mount Container (used when real Clerk key is active) -->
+            <div id="clerkMountBox"></div>
+
+            <!-- Built-in Clerk-style Sign-In when no live Clerk key is set -->
+            <div id="demoAuthSignedOut">
+              <div class="clerk-badge">Secured by Clerk</div>
+              <h3>Sign in to TasteMe</h3>
+              <p class="muted-copy">Access your order history, dining preferences, and instant table checkout.</p>
+              <form id="demoSignInForm">
+                <div class="form-block">
+                  <label class="form-label">FULL NAME</label>
+                  <input type="text" id="authName" placeholder="Aarav Deshmukh" required />
+                </div>
+                <div class="form-block">
+                  <label class="form-label">EMAIL OR PHONE</label>
+                  <input type="text" id="authEmail" placeholder="aarav@example.com" required />
+                </div>
+                <button type="submit" class="btn-yellow-pill full-width">
+                  <span>CONTINUE WITH CLERK</span>
+                  <span class="btn-circle-arrow">→</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Signed-In Profile View -->
+            <div id="signedInProfileView" hidden>
+              <div class="profile-hero-row">
+                <div class="profile-avatar" id="profileAvatar">AD</div>
+                <div>
+                  <span class="clerk-badge" id="authModeBadge">Clerk Session Active</span>
+                  <h3 id="profileDisplayName">Guest User</h3>
+                  <p id="profileDisplayEmail" class="muted-copy"></p>
+                </div>
+              </div>
+
+              <div class="form-block" style="margin-top:18px">
+                <label class="form-label">DIETARY PREFERENCE (SYNCED TO SUPABASE)</label>
+                <div class="chips-row" id="dietaryChips">
+                  <button type="button" class="choice-chip is-active" data-diet="Pure Veg">🌿 Pure Veg</button>
+                  <button type="button" class="choice-chip" data-diet="Spicy Chowpatty">🌶️ Spicy Chowpatty</button>
+                </div>
+              </div>
+
+              <button type="button" class="btn-outline-dark-pill" id="signOutBtn" style="margin-top:10px">SIGN OUT</button>
+            </div>
+          </div>
+
+          <!-- Supabase Order History & Sync Log -->
+          <div class="profile-card">
+            <div class="profile-orders-head">
+              <h3>SUPABASE ORDER HISTORY</h3>
+              <span class="db-pill" id="supabaseConnPill">Local Sync Ready</span>
+            </div>
+            <div id="profileOrdersList" class="profile-orders-list">
+              <p class="muted-copy">Your placed QR &amp; table orders will appear here.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- PERSISTENT 5-SLOT BOTTOM APP DOCK (Mobile / PWA / Wrapped App) -->
+  <nav class="bottom-app-dock" aria-label="5 Slot App Navigation">
+    <button type="button" class="dock-btn is-active" data-slot-btn="home">
+      <span class="dock-icon">🏠</span>
+      <span>Home</span>
+    </button>
+    <button type="button" class="dock-btn" data-slot-btn="scan">
+      <span class="dock-icon">📷</span>
+      <span>Scan QR</span>
+    </button>
+    <button type="button" class="dock-btn" data-slot-btn="track">
+      <span class="dock-icon">⏱️</span>
+      <span>Track</span>
+      <span class="dock-badge" id="dockTrackBadge" hidden>1</span>
+    </button>
+    <button type="button" class="dock-btn" data-slot-btn="support">
+      <span class="dock-icon">🛎️</span>
+      <span>Support</span>
+    </button>
+    <button type="button" class="dock-btn" data-slot-btn="profile">
+      <span class="dock-icon">👤</span>
+      <span>Profile</span>
+    </button>
+  </nav>
+
+  <!-- FLOATING CART BAR (visible when cart has items in Slot 2) -->
+  <div class="floating-cart-bar" id="floatingCartBar" hidden>
+    <div>
+      <strong id="floatCartSummary">0 items · ₹0</strong>
+      <small id="floatCartTable">Table T05</small>
+    </div>
+    <button type="button" class="btn-yellow-pill" id="floatPlaceOrderBtn">
+      <span>PLACE ORDER</span>
+      <span class="btn-circle-arrow">→</span>
+    </button>
+  </div>
+
+  <!-- DISH SPOTLIGHT MODAL (Hero "View the dish") -->
+  <div class="dish-spotlight-modal" id="dishSpotlightModal" hidden>
+    <div class="spotlight-backdrop" id="spotlightBackdrop"></div>
+    <div class="spotlight-card">
+      <button type="button" class="spotlight-close" id="spotlightClose" aria-label="Close">✕</button>
+      <div class="spotlight-visual">
+        <div class="spotlight-props" id="spotlightProps"></div>
+        <img id="spotlightImg" src="" alt="" />
+      </div>
+      <div class="spotlight-info">
+        <span class="spotlight-cat" id="spotlightCat"></span>
+        <h2 id="spotlightTitle"></h2>
+        <p id="spotlightDesc"></p>
+        <div class="spotlight-footer">
+          <span class="spotlight-price" id="spotlightPrice"></span>
+          <button type="button" class="btn-yellow-pill" id="spotlightAddBtn">
+            <span>ADD TO ORDER</span>
+            <span class="btn-circle-arrow">+</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRIPE TEST CHECKOUT MODAL (Used when live Stripe Edge Function is not yet configured) -->
+  <div class="dish-spotlight-modal" id="stripeModal" hidden>
+    <div class="spotlight-backdrop" id="stripeModalBackdrop"></div>
+    <div class="stripe-dialog" role="dialog" aria-modal="true" aria-labelledby="stripeModalTitle">
+      <div class="stripe-dialog-head">
+        <div>
+          <span class="stripe-mode-pill">STRIPE CHECKOUT · TEST MODE</span>
+          <h3 id="stripeModalTitle">Pay TasteMe</h3>
+        </div>
+        <button type="button" class="spotlight-close" id="stripeModalClose" aria-label="Close">✕</button>
+      </div>
+      <div class="stripe-amount-box">
+        <span>Amount Due (incl. 5% GST)</span>
+        <strong id="stripeModalAmount">₹0</strong>
+        <small id="stripeModalMeta">Order TM-0000 · Table T05</small>
+      </div>
+      <form id="stripeDemoForm">
+        <div class="form-block">
+          <label class="form-label">TEST CARD NUMBER</label>
+          <input type="text" id="stripeCardNum" value="4242 •••• •••• 4242" required />
+        </div>
+        <div class="stripe-card-row">
+          <div class="form-block">
+            <label class="form-label">EXPIRY</label>
+            <input type="text" id="stripeCardExp" value="12 / 28" required />
+          </div>
+          <div class="form-block">
+            <label class="form-label">CVC</label>
+            <input type="text" id="stripeCardCvc" value="424" required />
+          </div>
+        </div>
+        <button type="submit" class="btn-stripe-pill full-width" id="stripeDemoPaySubmit">
+          <span>AUTHORIZE &amp; PAY NOW</span>
+          <span class="stripe-arrow">✓</span>
+        </button>
+      </form>
+      <p class="muted-copy" style="margin:12px 0 0;font-size:11px;text-align:center">
+        To use live Stripe Checkout redirects, add your Stripe Publishable Key &amp; Edge Function URL in <strong>Profile → Keys</strong>.
+      </p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Ignore previous template/reference files and unused drafts
+restaurant-premium-main/
+assets/images/
+assets/tasteme/comic-*
+assets/tasteme/reel-*
+assets/tasteme/art/cbp-*
+assets/tasteme/art/dkp-*
+.DS_Store
+Thumbs.db
+node_modules/
+.env
+.env.local

@@ -1,0 +1,18 @@
+{
+  "name": "TasteMe — Bombay Pune Chowpatty Cuisine",
+  "short_name": "TasteMe",
+  "description": "Pure vegetarian Bombay Pune chowpatty street food since 1992. Scan table QR, order, track live, call waiter & earn rewards.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7ed957",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "assets/tasteme/tasteme-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
